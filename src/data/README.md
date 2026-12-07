@@ -16,6 +16,7 @@ This directory contains the canonical datasets used by the Kriskogram demo exper
 - Each CSV uses the column layout  
   `period,source_id,source_label,destination_id,destination_label,estimate,moe`.
   Values are row-based (one origin/destination pair per row) and include MOE when available.
+  `source_*` is the state of residence 1 year ago (origin) and `destination_*` is the current residence. In the Census workbooks the rows are the current residence and the columns are the residence 1 year ago, so the converter reads each row as the destination and each column as the origin.
 - Only the worksheet titled `Table` (or the first table-like sheet) is processed. Helper sheets (lookup tools, inputs, etc.) are ignored automatically.
 - You can safely regenerate the CSVs at any time—the converter wipes and rebuilds the contents of `StateToStateMigrationUSCSV/`, and also refreshes the default demo dataset `State_to_State_Migrations_Table_2021.csv`.
 

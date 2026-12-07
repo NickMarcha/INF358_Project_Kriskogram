@@ -111,10 +111,14 @@ export interface MigrationData {
 }
 
 /**
- * Parse the state-to-state migration CSV data
- * Format:
- * - Line 1-3: Headers
- * - Line 4+: State data with estimate/MOE pairs for each destination
+ * Parse the state-to-state migration CSV data.
+ *
+ * Accepts either the tidy layout produced by
+ * scripts/convert-state-migration-xls-to-csv.mjs (one origin/destination pair
+ * per row), or the raw U.S. Census table layout:
+ * - Line 1-3: Headers (line 2 holds the "Residence 1 year ago" state names)
+ * - Line 4+: One row per "Current residence in" state, with estimate/MOE pairs
+ *   for each state of residence 1 year ago
  */
 export function parseStateMigrationCSV(csvContent: string): MigrationData {
   const lines = csvContent.trim().split('\n');
@@ -131,79 +135,86 @@ export function parseStateMigrationCSV(csvContent: string): MigrationData {
   return parseLegacyMigrationCSV(lines);
 }
 
+// Column labels in the raw Census table that are not U.S. states (or DC).
+const LEGACY_NON_STATE_COLUMNS = new Set([
+  'total',
+  'puerto rico',
+  'u.s. island area',
+  'foreign country',
+]);
+
+/**
+ * Raw Census layout. Rows are the CURRENT residence (the destination of the
+ * move) and columns are the residence 1 YEAR AGO (the origin), so the cell at
+ * row R, column C is the number of people who moved from C to R.
+ *
+ * Origin columns are located by their header label rather than by a fixed
+ * stride: the Census sheet repeats the "Current residence in" label column
+ * partway through (after Georgia and after Iowa), which shifts every later
+ * estimate/MOE pair by one position.
+ */
 function parseLegacyMigrationCSV(lines: string[]): MigrationData {
   if (lines.length < 4) {
     throw new Error('Invalid legacy CSV format: needs at least 4 lines (3 headers + data)');
   }
 
-  const headerLine2 = lines[1];
-  const stateHeaders = parseCSVLine(headerLine2);
+  const stateHeaders = parseCSVLine(lines[1]);
 
-  const destinationStates: string[] = [];
-  for (let i = 7; i < stateHeaders.length; i += 2) {
-    const stateName = stateHeaders[i].trim();
-    if (stateName && stateName !== 'Total' && !stateName.includes('year ago')) {
-      destinationStates.push(stateName);
-    }
+  // Each origin state's estimate sits in the column under its name; its MOE
+  // is in the next column.
+  const originColumns: Array<{ label: string; index: number }> = [];
+  for (let index = 1; index < stateHeaders.length; index++) {
+    const label = stateHeaders[index]?.trim();
+    if (!label) continue;
+    if (label.includes('year ago')) continue;
+    if (LEGACY_NON_STATE_COLUMNS.has(label.toLowerCase())) continue;
+    originColumns.push({ label, index });
   }
 
   const nodes: MigrationNode[] = [];
   const edges: MigrationEdge[] = [];
   const nodeIds = new Set<string>();
 
+  const ensureNode = (label: string, id: string) => {
+    if (nodeIds.has(id)) return;
+    nodeIds.add(id);
+    const regionInfo = STATE_REGIONS[label];
+    nodes.push({
+      id,
+      label,
+      region: regionInfo?.region,
+      division: regionInfo?.division,
+    });
+  };
+
   for (let i = 3; i < lines.length; i++) {
     const values = parseCSVLine(lines[i]);
-    const sourceState = values[0]?.trim();
+    // Row label = "Current residence in" = destination.
+    const destinationState = values[0]?.trim();
 
-    if (!sourceState || sourceState === 'Puerto Rico') continue;
+    if (!destinationState || destinationState === 'Puerto Rico') continue;
 
-    const sourceId = normalizeStateName(sourceState);
-    if (!nodeIds.has(sourceId)) {
-      nodeIds.add(sourceId);
-      const regionInfo = STATE_REGIONS[sourceState];
-      nodes.push({
-        id: sourceId,
-        label: sourceState,
-        region: regionInfo?.region,
-        division: regionInfo?.division,
-      });
-    }
+    const destinationId = normalizeStateName(destinationState);
+    ensureNode(destinationState, destinationId);
 
-    let destIndex = 0;
-    for (let col = 9; col < values.length && destIndex < destinationStates.length; col += 2) {
-      const destState = destinationStates[destIndex];
-      destIndex++;
-      if (!destState) continue;
-
-      const destId = normalizeStateName(destState);
-      const estimateStr = values[col]?.trim();
-      const moeStr = values[col + 1]?.trim();
-
-      if (sourceId === destId) {
+    for (const { label: originState, index } of originColumns) {
+      const originId = normalizeStateName(originState);
+      if (originId === destinationId) {
         continue;
       }
 
-      if (!nodeIds.has(destId)) {
-        nodeIds.add(destId);
-        const regionInfo = STATE_REGIONS[destState];
-        nodes.push({
-          id: destId,
-          label: destState,
-          region: regionInfo?.region,
-          division: regionInfo?.division,
-        });
-      }
+      ensureNode(originState, originId);
 
-      const estimate = parseNumberWithCommas(estimateStr);
+      const estimate = parseNumberWithCommas(values[index]?.trim());
       if (estimate <= 0) continue;
 
       const edge: MigrationEdge = {
-        source: sourceId,
-        target: destId,
+        source: originId,
+        target: destinationId,
         value: estimate,
       };
 
-      const moe = parseNumberWithCommas(moeStr?.replace('+/-', ''));
+      const moe = parseNumberWithCommas(values[index + 1]?.trim()?.replace('+/-', ''));
       if (moe > 0) {
         edge.moe = moe;
       }

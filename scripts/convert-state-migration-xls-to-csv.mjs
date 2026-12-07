@@ -124,9 +124,10 @@ function findHeaderRowIndex(rows) {
   });
 }
 
-function extractDestEntries(rows, headerRowIndex) {
+// Column headers are the "Residence 1 year ago" states, i.e. migration origins.
+function extractOriginEntries(rows, headerRowIndex) {
   if (headerRowIndex === -1) {
-    throw new Error('Unable to locate destination header row');
+    throw new Error('Unable to locate origin (residence 1 year ago) header row');
   }
 
   const headerRow = rows[headerRowIndex];
@@ -196,14 +197,14 @@ function isExcludedLabel(label) {
   return false;
 }
 
-function shouldSkipDestination(label) {
+function shouldSkipOrigin(label) {
   if (!label) return true;
   if (/year ago/i.test(label)) return true;
   if (isExcludedLabel(label)) return true;
   return false;
 }
 
-function buildOutputRecords({ rows, destEntries, period }) {
+function buildOutputRecords({ rows, originEntries, period }) {
   const records = [];
   const headerRowIndex = findHeaderRowIndex(rows);
   const startRowIndex = headerRowIndex + 2; // skip Estimate/MOE row
@@ -214,15 +215,18 @@ function buildOutputRecords({ rows, destEntries, period }) {
       continue;
     }
 
-    const sourceLabel = String(row[0]).trim();
-    if (!sourceLabel) continue;
-    if (isExcludedLabel(sourceLabel)) continue;
-    const sourceId = normalizeStateName(sourceLabel);
+    // Census layout: each row is the state people live in now ("Current
+    // residence in"), so the row label is the DESTINATION of the move.
+    const destinationLabel = String(row[0]).trim();
+    if (!destinationLabel) continue;
+    if (isExcludedLabel(destinationLabel)) continue;
+    const destinationId = normalizeStateName(destinationLabel);
 
-    for (const entry of destEntries) {
-      const { label: destinationLabel, index } = entry;
+    for (const entry of originEntries) {
+      // Each column is the state of residence 1 year ago, i.e. the ORIGIN.
+      const { label: rawOriginLabel, index } = entry;
 
-      if (shouldSkipDestination(destinationLabel)) {
+      if (shouldSkipOrigin(rawOriginLabel)) {
         continue;
       }
 
@@ -233,14 +237,15 @@ function buildOutputRecords({ rows, destEntries, period }) {
         continue;
       }
 
-      const destinationId = normalizeStateName(destinationLabel);
+      const originLabel = rawOriginLabel.trim();
+      const originId = normalizeStateName(originLabel);
 
       records.push({
         period,
-        source_id: sourceId,
-        source_label: sourceLabel,
+        source_id: originId,
+        source_label: originLabel,
         destination_id: destinationId,
-        destination_label: destinationLabel.trim(),
+        destination_label: destinationLabel,
         estimate: estimateValue,
         moe: Number.isFinite(moeValue) ? moeValue : '',
       });
@@ -299,14 +304,14 @@ async function convertWorkbook({ name, absolutePath }) {
     return null;
   }
 
-  const destEntries = extractDestEntries(rows, headerRowIndex);
-  if (!destEntries.length) {
-    console.warn(`⚠️  No destination columns found for "${name}".`);
+  const originEntries = extractOriginEntries(rows, headerRowIndex);
+  if (!originEntries.length) {
+    console.warn(`⚠️  No origin columns found for "${name}".`);
     return null;
   }
 
   const period = derivePeriodFromFilename(name);
-  const records = buildOutputRecords({ rows, destEntries, period });
+  const records = buildOutputRecords({ rows, originEntries, period });
 
   if (!records.length) {
     console.warn(`⚠️  Generated 0 records for "${name}".`);

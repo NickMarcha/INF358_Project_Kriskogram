@@ -31,8 +31,10 @@ All visualizations in this application work with a common node/edge format:
 
 **Structure:**
 - Header rows: First 3 lines contain metadata and column headers
-- Data rows: Starting from line 4, each row represents a source state
-- Columns: Source state, followed by estimate/MOE pairs for each destination state
+- Data rows: Starting from line 4, each row is a "Current residence in" state, i.e. the **destination** of the move
+- Columns: The row's state, followed by estimate/MOE pairs for each "Residence 1 year ago" state, i.e. the **origin**
+- So the cell at row R, column C counts people who moved from C to R (for example, row Texas, column California is CA -> TX)
+- Origin columns are matched by their header name, not by position: the Census sheet repeats the "Current residence in" column partway through, which shifts later columns
 
 **Node Properties (Auto-extracted):**
 - `id`: Normalized state name (e.g., "CALIFORNIA")
@@ -41,8 +43,8 @@ All visualizations in this application work with a common node/edge format:
 - `division`: U.S. Census division (e.g., "Pacific", "New England")
 
 **Edge Properties:**
-- `source`: Source state ID
-- `target`: Destination state ID
+- `source`: Origin state ID (residence 1 year ago)
+- `target`: Destination state ID (current residence)
 - `value`: Migration count (estimated)
 - `moe?`: Margin of error (if available)
 
