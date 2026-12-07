@@ -65,7 +65,7 @@ const datasets: Dataset[] = [
     files: [
       {
         name: 'State-to-State Migrations Table',
-        description: 'Single tidy CSV containing row-based migration estimates (one origin/destination pair per row) with margin-of-error values.',
+        description: 'The Census table as published, saved as CSV: each row is the current state of residence, each column the state of residence one year earlier, with an estimate and margin-of-error pair for every state.',
         filename: 'State_to_State_Migrations_Table_2021.csv',
         url: '/data/State_to_State_Migrations_Table_2021.csv',
         format: 'CSV',

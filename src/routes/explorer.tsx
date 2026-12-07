@@ -1179,6 +1179,10 @@ const [edgeOutlineGap, setEdgeOutlineGap] = useState<number>(Math.max(0.5, searc
           if (!search.dataset && isInitialMount.current) {
             updateSearchParams({ dataset: idToUse })
           }
+          // On a first visit the dataset named in the URL is only stored once
+          // preloadDefaults() finishes, after the load effect already read
+          // nothing for it. Load it again now that it exists.
+          setRefreshKey((prev) => prev + 1)
         }
         isInitialMount.current = false
       })
