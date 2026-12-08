@@ -1038,6 +1038,7 @@ const [edgeOutlineGap, setEdgeOutlineGap] = useState<number>(Math.max(0.5, searc
             updateSearchParams({ dataset: id })
           }}
           onRefresh={() => setRefreshKey(prev => prev + 1)}
+          reloadKey={refreshKey}
         />
       </ErrorBoundary>
     )

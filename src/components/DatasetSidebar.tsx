@@ -9,9 +9,11 @@ interface DatasetSidebarProps {
   selectedId?: string
   onSelect: (id: string) => void
   onRefresh?: () => void // Optional callback to force refresh in parent
+  /** Changes when the stored datasets may have changed (e.g. defaults finished loading). */
+  reloadKey?: number
 }
 
-export default function DatasetSidebar({ selectedId, onSelect, onRefresh }: DatasetSidebarProps) {
+export default function DatasetSidebar({ selectedId, onSelect, onRefresh, reloadKey }: DatasetSidebarProps) {
   const [datasets, setDatasets] = useState<StoredDataset[]>([])
   const [showImportPanel, setShowImportPanel] = useState(false)
   const [editingDataset, setEditingDataset] = useState<StoredDataset | null>(null)
@@ -28,9 +30,12 @@ export default function DatasetSidebar({ selectedId, onSelect, onRefresh }: Data
   } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Re-read the list when reloadKey changes: on a first visit the built-in datasets are
+  // stored after this component mounts, so the first read finds none.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh only on reloadKey
   useEffect(() => {
     refresh()
-  }, [])
+  }, [reloadKey])
 
   async function refresh() {
     const all = await getAllDatasets()
