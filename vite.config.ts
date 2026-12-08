@@ -25,6 +25,9 @@ const resolvePackageVersion = () => {
 }
 
 const APP_VERSION = resolvePackageVersion()
+// Changes on every deploy (the commit SHA in GitHub Actions), so browsers rebuild the
+// built-in datasets they stored from an older build.
+const BUILD_ID = process.env.GITHUB_SHA ?? `dev-${Date.now()}`
 const BASE = process.env.NODE_ENV === 'production' ? '/INF358_Project_Kriskogram/' : '/'
 
 // https://vitejs.dev/config/
@@ -56,6 +59,7 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
   // GitHub Pages configuration - must match repository name
   base: BASE,

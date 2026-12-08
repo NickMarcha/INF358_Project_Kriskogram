@@ -5122,6 +5122,24 @@ async function preloadDefaults(): Promise<string | undefined> {
   const gexfId = 'gexf-sample'
   const swissId = 'swiss-2016'
 
+  // Built-in datasets are copied into the browser's storage on first visit. When a new
+  // build is deployed, drop those copies so data fixes reach returning visitors too.
+  // Datasets the user imported have other IDs and are left alone.
+  const BUILD_KEY = 'kriskogram-defaults-build'
+  // Browsers from before this check have no stored build ID; treat them as outdated.
+  let storedBuild: string | null = null
+  let canTrack = true
+  try {
+    storedBuild = localStorage.getItem(BUILD_KEY)
+  } catch {
+    canTrack = false // storage unavailable: keep whatever is stored
+  }
+  if (canTrack && storedBuild !== __BUILD_ID__) {
+    for (const id of [preId, postId, csvId, gexfId, swissId]) {
+      await deleteDataset(id).catch(() => {})
+    }
+  }
+
   let existingPre = await getDataset(preId)
   let existingPost = await getDataset(postId)
 
@@ -5309,6 +5327,12 @@ async function preloadDefaults(): Promise<string | undefined> {
       createdAt: Date.now(),
     }
     await saveDataset(ds)
+  }
+
+  try {
+    localStorage.setItem(BUILD_KEY, __BUILD_ID__)
+  } catch {
+    // ignore
   }
 
   if (preAvailable) {
